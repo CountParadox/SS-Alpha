@@ -13,6 +13,11 @@ KiCad 10 project. Open `esp-audio.kicad_pro`.
 The PDF, the render and the `production/` files date from March 2026. They predate the
 mono-mix header (J7) added in May 2026, so re-export them before ordering boards.
 
+> [!WARNING]
+> **Do not order boards from the current layout.** The ground pour was not refilled after J7
+> was added, so it overlaps the audio outputs and 3V3. Once refilled, C17 loses its ground
+> connection. Both will be fixed in the next revision.
+
 ## Main parts
 
 | Ref | Part | Role |
