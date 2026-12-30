@@ -68,6 +68,7 @@ idf.py -DIDF_TARGET=esp32s3 -DSDKCONFIG_DEFAULTS="config/sdkconfig.defaults;conf
 **Squeezelite** needs ESP-IDF 4.4.8, from a clone of the fork with submodules:
 
 ```bash
+pip install "protobuf<5" "grpcio-tools==1.62.3" "setuptools<80"
 cp build-scripts/SS-Alpha-sdkconfig.defaults sdkconfig
 idf.py -DSDKCONFIG_DEFAULTS=build-scripts/SS-Alpha-sdkconfig.defaults -DDEPTH=16 build
 ```
