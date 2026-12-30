@@ -1,52 +1,38 @@
+# SS-Alpha: Sendspin / Music Assistant receiver over Ethernet
+# ESP32-S3-WROOM-1U-N8R8 + W5500 + PCM5102A
+# Pins match the KiCad netlist in /hardware.
+
 substitutions:
+  name: sendspin-alpha-1
+  friendly_name: Sendspin Alpha 1
   media_sample_rate: "48000"
 
 esphome:
-  name: sendspin-alpha-1-ff1598
-  name_add_mac_suffix: false
-  friendly_name: Sendspin Alpha 1 ff1598
-  min_version: 2026.1.0
+  # The last three bytes of the MAC are appended, e.g. sendspin-alpha-1-ff1598
+  name: ${name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+  min_version: 2026.12.0
   on_boot:
     priority: -100
     then:
-      - script.execute: led_red
-      
+      - script.execute: led_idle
+
 esp32:
-  board: esp32-s3-devkitm-1
+  variant: esp32s3
+  flash_size: 8MB
   framework:
     type: esp-idf
 
+# Octal PSRAM occupies GPIO35-37
 psram:
   mode: octal
   speed: 80MHz
-
-external_components:
-  - source:
-      # https://github.com/esphome/esphome/pull/14933
-      type: git
-      url: https://github.com/kahrendt/esphome
-      ref: 89dd9fb3173a6ae7d5c730fa671f6089d7c9a2b8
-    components: [const, media_source, sendspin, generic_image]
-  - source:
-      # https://github.com/esphome/esphome/pull/12429
-      type: git
-      url: https://github.com/esphome/esphome
-      ref: ff8ce89556748509d7ee8724e12d9d43d3c8c1e8
-    refresh: 0s
-    components: [http_request]
 
 logger:
   level: DEBUG
 
 api:
-#  on_client_connected:
-#    - lambda: |-
-#        if (!id(boot_sound_played)) {
-#          id(boot_sound_played) = true;
-#          if (id(startup_sound_switch).state) {
-#            id(play_sound)->execute(true, std::string("ready_sound"));
-#          }
-#        }
 
 ota:
   - platform: esphome
@@ -60,18 +46,14 @@ ethernet:
   interrupt_pin: GPIO9
   reset_pin: GPIO14
 
-#wifi:
-#  ssid: !secret wifi_ssid
-#  password: !secret wifi_password
-#  ap:
-#    password: "RZ7D3EzJdPM6"
-
-#captive_portal:
-
 sendspin:
   id: sendspin_hub
   task_stack_in_psram: false
 
+http_request:
+  buffer_size_rx: 2048
+
+# PCM5102A: SCK is tied to GND, so no MCLK pin is needed
 i2s_audio:
   - id: i2s_audio_bus
     i2s_lrclk_pin: GPIO16
@@ -79,17 +61,16 @@ i2s_audio:
 
 speaker:
   - platform: i2s_audio
-    id: box_speaker
+    id: dac_speaker
     i2s_audio_id: i2s_audio_bus
     i2s_dout_pin: GPIO17
     dac_type: external
     channel: stereo
-    sample_rate: 48000
-
+    sample_rate: ${media_sample_rate}
 
   - platform: mixer
     id: mixing_speaker
-    output_speaker: box_speaker
+    output_speaker: dac_speaker
     num_channels: 2
     task_stack_in_psram: true
     source_speakers:
@@ -108,20 +89,11 @@ speaker:
     sample_rate: ${media_sample_rate}
     bits_per_sample: 16
 
-http_request:
-  buffer_size_rx: 2048 
-
-#audio_file:
-#  - id: ready_sound
-#    file: https://github.com/RealDeco/xiaozhi-esphome/raw/main/sounds/${startup_sound_file}.flac
-
 media_source:
-#  - platform: audio_file
-#    id: audio_file_announcement_source
-  - platform: http_request
+  - platform: audio_http
     id: http_announcement_source
     buffer_size: 250000
-  - platform: http_request
+  - platform: audio_http
     id: http_media_source
     buffer_size: 500000
   - platform: sendspin
@@ -135,16 +107,16 @@ media_player:
   - platform: speaker_source
     id: external_media_player
     name: Media Player
-
+    volume_increment: 0.05
+    volume_min: 0.4
+    volume_max: 0.9
     announcement_pipeline:
       format: FLAC
       num_channels: 1
       sample_rate: ${media_sample_rate}
       speaker: announcement_resampling_speaker
       sources:
-#        - audio_file_announcement_source
         - http_announcement_source
-
     media_pipeline:
       format: FLAC
       num_channels: 2
@@ -153,115 +125,58 @@ media_player:
       sources:
         - http_media_source
         - sendspin_media_source
-    volume_increment: 0.05
-    volume_min: 0.4
-    volume_max: 0.9
-
     on_state:
-      then:
-        - lambda: |-
-            using media_player::MediaPlayerState;
-            auto state = id(external_media_player).state;
-            if (
-              state == MediaPlayerState::MEDIA_PLAYER_STATE_PLAYING ||
-              state == MediaPlayerState::MEDIA_PLAYER_STATE_ANNOUNCING
-            ) {
-               auto call = id(led).turn_on();
-               call.set_effect("Slow Pulse");
-               call.set_rgb(0.0, 0.0, 1.0);  // blue
-               call.perform();
-              } else {
-               id(led_red).execute();
-            }
-
-script:
-  - id: play_sound
-    parameters:
-      priority: bool
-      sound_file: string
-    then:
       - if:
           condition:
-            lambda: return priority;
+            lambda: |-
+              auto state = id(external_media_player).state;
+              return state == media_player::MEDIA_PLAYER_STATE_PLAYING ||
+                     state == media_player::MEDIA_PLAYER_STATE_ANNOUNCING;
           then:
-            - media_player.stop:
-                id: external_media_player
-                announcement: true
-      - lambda: |-
-          if ((id(external_media_player).state != media_player::MediaPlayerState::MEDIA_PLAYER_STATE_ANNOUNCING) || priority) {
-            id(external_media_player)
-              ->make_call()
-              .set_media_url("audio-file://" + sound_file)
-              .set_announcement(true)
-              .perform();
-          }
+            - script.execute: led_playing
+          else:
+            - script.execute: led_idle
 
-  - id: led_red
+script:
+  - id: led_idle
     then:
       - light.turn_on:
           id: led
+          effect: none
           red: 100%
           green: 0%
           blue: 0%
           brightness: 100%
 
-  - id: led_green
+  - id: led_playing
     then:
       - light.turn_on:
           id: led
-          red: 0%
-          green: 100%
-          blue: 0%
-          brightness: 100%
-
-  - id: led_blue
-    then:
-      - light.turn_on:
-          id: led
+          effect: Slow Pulse
           red: 0%
           green: 0%
           blue: 100%
-          brightness: 100%
 
-switch:
-  - platform: template
-    id: startup_sound_switch
-    name: Startup sound
-    icon: "mdi:card-text-outline"
-    entity_category: config
-    optimistic: true
-    restore_mode: RESTORE_DEFAULT_ON
-
-globals:
-  - id: boot_sound_played
-    type: bool
-    restore_value: no
-    initial_value: "false"
-  - id: boot_announce_active
-    type: bool
-    restore_value: no
-    initial_value: "false"
-
+# WS2812 on GPIO38. Not fitted on current boards: wire one to header J5 pin 2.
 light:
   - platform: esp32_rmt_led_strip
     id: led
     name: LED light
-    disabled_by_default: false
     entity_category: config
     pin: GPIO38
     default_transition_length: 0s
     chipset: WS2812
     num_leds: 1
-    rgb_order: grb
+    channel_colors: GRB
     effects:
       - pulse:
-          name: "Slow Pulse"
+          name: Slow Pulse
           transition_length: 250ms
           update_interval: 250ms
           min_brightness: 50%
           max_brightness: 100%
       - pulse:
-          name: "Fast Pulse"
+          name: Fast Pulse
           transition_length: 100ms
           update_interval: 100ms
           min_brightness: 50%

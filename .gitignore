@@ -1,6 +1,14 @@
-/esp-audio-backups/
-/~*
-/production/
-/fabrication-toolkit-options.json
-/.history/
+# KiCad local state and backups
+*.kicad_prl
+fp-info-cache
+*-backups/
+~*
+.history/
+fabrication-toolkit-options.json
 
+# ESPHome
+.esphome/
+secrets.yaml
+
+# Local firmware builds
+*.bin
