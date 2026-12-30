@@ -84,8 +84,9 @@ idf.py -DSDKCONFIG_DEFAULTS=build-scripts/SS-Alpha-sdkconfig.defaults -DDEPTH=16
 | USB D- / D+ | 19 / 20 | | Ethernet INT | 9 |
 | BOOT button | 0 | | Ethernet RST | 14 |
 
-The DAC needs no master clock. Current boards have no WS2812 fitted: wire one to header J5
-(pin 2 data, pin 11 3V3, pin 12 GND) to use the status LED.
+The DAC needs no master clock. The latest layout has a WS2812B status LED (D8) at the board edge
+between the USB-C and Ethernet jacks. Boards made before it have none: wire one to header J5
+(pin 2 data, pin 11 3V3, pin 12 GND).
 
 ## Repository layout
 
@@ -98,7 +99,6 @@ The DAC needs no master clock. Current boards have no WS2812 fitted: wire one to
 ## Planned
 
 - Power over Ethernet
-- Onboard WS2812 status LED
 
 ## License
 

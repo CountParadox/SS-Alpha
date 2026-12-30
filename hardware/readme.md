@@ -10,13 +10,12 @@ KiCad 10 project. Open `esp-audio.kicad_pro`.
 | [`../docs/schematic.pdf`](../docs/schematic.pdf) | Schematic as a PDF |
 | [`../docs/datasheets/`](../docs/datasheets) | Datasheets for the main parts |
 
-The PDF, the render and the `production/` files date from March 2026. They predate the
-mono-mix header (J7) added in May 2026, so re-export them before ordering boards.
+> [!IMPORTANT]
+> This layout passes KiCad's connection check but has not been built yet. Before ordering, check
+> part rotations in the assembly preview, D8 and the ICs above all.
 
-> [!WARNING]
-> **Do not order boards from the current layout.** The ground pour was not refilled after J7
-> was added, so it overlaps the audio outputs and 3V3. Once refilled, C17 loses its ground
-> connection. Both will be fixed in the next revision.
+If you change the board, press **B** in the PCB editor to refill the ground copper before
+exporting, then re-export the PDF, BOM and placement files.
 
 ## Main parts
 
@@ -28,6 +27,7 @@ mono-mix header (J7) added in May 2026, so re-export them before ordering boards
 | U3 | PCM5102A | I2S stereo DAC |
 | U10 | MT2492 | 5 V to 3.3 V buck converter |
 | J3 | USB-C | Power, flashing and serial console |
+| D8 | WS2812B-2020 | Status LED on GPIO38, powered from 5 V |
 
 ## Connectors and buttons
 
@@ -40,6 +40,8 @@ mono-mix header (J7) added in May 2026, so re-export them before ordering boards
 | J7 | Mono mix | Jumper joins left and right |
 | SW1 | BOOT | Hold while resetting to enter download mode |
 | SW2 | RESET | |
+
+IO38 on J5 is shared with the onboard status LED.
 
 IO37 on J5 is not usable: the module's octal PSRAM occupies GPIO35 to GPIO37.
 
